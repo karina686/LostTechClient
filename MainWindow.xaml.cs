@@ -206,5 +206,126 @@ namespace LostTechClient
                 StatusText.Text = "Ошибка получения данных";
             }
         }
+        private void EquipmentGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (EquipmentGrid.SelectedItem is Equipment selected)
+            {
+                TitleInput.Text = selected.Title;
+                CategoryInput.Text = selected.Category;
+                SerialInput.Text = selected.SerialNumber;
+                PriceInput.Text = selected.PricePerDay.ToString(CultureInfo.InvariantCulture);
+                DescriptionInput.Text = selected.Description ?? string.Empty;
+            }
+        }
+
+        private async void Add_Click(object sender, RoutedEventArgs e)
+        {
+            if (string.IsNullOrWhiteSpace(TitleInput.Text) ||
+                string.IsNullOrWhiteSpace(CategoryInput.Text) ||
+                string.IsNullOrWhiteSpace(SerialInput.Text) ||
+                !decimal.TryParse(PriceInput.Text, out decimal price) ||
+                price <= 0 || price > 1000000000)
+            {
+                MessageBox.Show("Заполните поля и укажите допустимую цену");
+                return;
+            }
+
+            var equipment = new
+            {
+                Title = TitleInput.Text,
+                Category = CategoryInput.Text,
+                SerialNumber = SerialInput.Text,
+                PricePerDay = price,
+                Description = DescriptionInput.Text
+            };
+
+            try
+            {
+                using var response = await client.PostAsJsonAsync(
+                    "api/equipment", equipment);
+                var result = await response.Content
+                    .ReadFromJsonAsync<ApiResponse<Equipment>>();
+
+                StatusText.Text = $"HTTP {(int)response.StatusCode}";
+                MessageBox.Show(result?.Message ?? "Ошибка запроса");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка обращения к серверу: " + ex.Message);
+            }
+        }
+
+
+        private async void Edit_Click(object sender, RoutedEventArgs e)
+        {
+            if (EquipmentGrid.SelectedItem is not Equipment selected)
+            {
+                MessageBox.Show("Выберите оборудование");
+                return;
+            }
+
+            string rawPrice = PriceInput.Text.Trim().Replace(',', '.');
+
+            if (string.IsNullOrWhiteSpace(TitleInput.Text) ||
+                string.IsNullOrWhiteSpace(CategoryInput.Text) ||
+                string.IsNullOrWhiteSpace(SerialInput.Text) ||
+                !decimal.TryParse(rawPrice, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal price) ||
+                price <= 0 || price > 1000000000)
+            {
+                MessageBox.Show("Заполните поля и укажите допустимую цену");
+                return;
+            }
+
+            var equipment = new
+            {
+                Title = TitleInput.Text.Trim(),
+                Category = CategoryInput.Text.Trim(),
+                SerialNumber = SerialInput.Text.Trim(),
+                PricePerDay = price,
+                Description = DescriptionInput.Text.Trim()
+            };
+
+            try
+            {
+                using var response = await client.PutAsJsonAsync($"api/equipment/{selected.Id}", equipment);
+                var result = await response.Content.ReadFromJsonAsync<ApiResponse<Equipment>>();
+
+                StatusText.Text = $"HTTP {(int)response.StatusCode}";
+                MessageBox.Show(result?.Message ?? "Ошибка запроса");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка обращения к серверу: " + ex.Message);
+            }
+        }
+
+        private async void Delete_Click(object sender, RoutedEventArgs e)
+        {
+            if (EquipmentGrid.SelectedItem is not Equipment selected)
+            {
+                MessageBox.Show("Выберите оборудование");
+                return;
+            }
+
+            if (MessageBox.Show($"Удалить {selected.Title}?", "Удаление",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            try
+            {
+                using var response = await client.DeleteAsync($"api/equipment/{selected.Id}");
+                var result = await response.Content.ReadFromJsonAsync<ApiResponse<object>>();
+
+                StatusText.Text = $"HTTP {(int)response.StatusCode}";
+                MessageBox.Show(result?.Message ?? "Ошибка запроса");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка обращения к серверу: " + ex.Message);
+            }
+        }
     }
 }
+    
